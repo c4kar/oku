@@ -139,7 +139,7 @@ cargo build --release
 
 - [Technical & Product Spec](docs/spec.md)
 - [UI Layout & Interaction Prototype](docs/ui-prototype.md)
-- [Domain Glossary (`CONTEXT.md`)](CONTEXT.md)
+- [Domain Glossary (`GLOSSARY.md`)](GLOSSARY.md)
 - Architecture Decision Records: [ADR 0001](docs/adr/0001-direct-tern-sdk-pty-over-luau-block.md) · [ADR 0002](docs/adr/0002-sqlite-wal-fts5-storage.md) · [ADR 0003](docs/adr/0003-omp-rpc-host-tools-backend.md)
 
 ## License

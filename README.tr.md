@@ -139,7 +139,7 @@ cargo build --release
 
 - [Teknik ve Ürün Spesifikasyonu](docs/spec.md)
 - [UI Yerleşimi ve Etkileşim Prototipi](docs/ui-prototype.md)
-- [Alan Sözlüğü (`CONTEXT.md`)](CONTEXT.md)
+- [Alan Sözlüğü (`GLOSSARY.md`)](GLOSSARY.md)
 - Mimari Karar Kayıtları: [ADR 0001](docs/adr/0001-direct-tern-sdk-pty-over-luau-block.md) · [ADR 0002](docs/adr/0002-sqlite-wal-fts5-storage.md) · [ADR 0003](docs/adr/0003-omp-rpc-host-tools-backend.md)
 
 ## Lisans
