@@ -1,0 +1,7 @@
+schema = 1
+id = "oku"
+name = "Oku"
+version = "0.1.0"
+description = "Pedagogical learning harness powered by omp and Rust."
+icon = "book"
+window = "window.luau"
