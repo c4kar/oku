@@ -33,7 +33,10 @@ local function launch(cx: WindowCx, subcommand: string, new_tab: boolean)
 	if new_tab or focused == nil then
 		cx.layout:new_tab(spec)
 	else
-		cx.layout:split(focused, "right", spec)
+		local pane = cx.layout:split(focused, "right", spec)
+		if pane ~= nil then
+			cx.layout:focus(pane)
+		end
 	end
 end
 
@@ -79,5 +82,14 @@ tern.command({
 	icon = "git-branch",
 	run = function(cx: WindowCx)
 		launch(cx, "graph", true)
+	end,
+})
+
+tern.command({
+	id = "graph_split",
+	title = "Oku: Graph (Split)",
+	icon = "git-branch",
+	run = function(cx: WindowCx)
+		launch(cx, "graph", false)
 	end,
 })

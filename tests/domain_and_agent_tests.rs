@@ -319,7 +319,7 @@ while IFS= read -r line; do
   case "$line" in
     *'"type":"prompt"'*)
       echo '{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"Mer"}}'
-      echo '{"type":"host_tool_call","id":"tc1","name":"probe_done","arguments":{"summary":"ok"}}'
+      echo '{"type":"host_tool_call","id":"tc1","toolCallId":"call1","toolName":"probe_done","arguments":{"summary":"ok"}}'
       ;;
     *'"type":"host_tool_result"'*)
       echo '{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"haba"}}'

@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use oku::agent::trace::{format_trace_report, inspect_trace_file};
 use oku::config::Config;
+use oku::eval::{EvalOptions, format_eval_report_verbose, run_eval_suite};
 use oku::store::{self, Mechanics, SessionKind, Store};
 use uuid::Uuid;
 
@@ -43,6 +45,9 @@ enum Commands {
         /// Optional omp thinking level override
         #[arg(long)]
         thinking: Option<String>,
+        /// Optional JSONL trace file path (or set OKU_TRACE)
+        #[arg(long)]
+        trace: Option<PathBuf>,
     },
     /// Start a new practice session in Tern
     Practice {
@@ -54,6 +59,9 @@ enum Commands {
         /// Optional omp thinking level override
         #[arg(long)]
         thinking: Option<String>,
+        /// Optional JSONL trace file path (or set OKU_TRACE)
+        #[arg(long)]
+        trace: Option<PathBuf>,
     },
     /// Resume an existing session in Tern
     Resume {
@@ -65,6 +73,9 @@ enum Commands {
         /// Optional omp thinking level override
         #[arg(long)]
         thinking: Option<String>,
+        /// Optional JSONL trace file path (or set OKU_TRACE)
+        #[arg(long)]
+        trace: Option<PathBuf>,
     },
     /// Open the Knowledge Graph explorer in Tern
     Graph,
@@ -86,6 +97,44 @@ enum Commands {
     },
     /// Print resolved Oku paths and detected omp binary
     Config,
+    /// Run live omp prompt evaluations with Expected-vs-Actual assertions
+    Eval {
+        /// Optional substring filter for eval case IDs
+        #[arg(long)]
+        case: Option<String>,
+        /// Optional omp model override
+        #[arg(long)]
+        model: Option<String>,
+        /// Optional omp thinking level override
+        #[arg(long)]
+        thinking: Option<String>,
+        /// Directory to persist JSONL traces for each eval case
+        #[arg(long)]
+        trace_dir: Option<PathBuf>,
+        /// Show detailed Expected vs Actual assertions for PASS cases too
+        #[arg(short, long)]
+        verbose: bool,
+        /// Output results as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect structured JSONL debug traces
+    Trace {
+        #[command(subcommand)]
+        action: TraceAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum TraceAction {
+    /// Summarize a JSONL trace timeline and flag protocol/tool anomalies
+    Inspect {
+        /// Path to the JSONL trace file
+        path: PathBuf,
+        /// Output report as JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -103,14 +152,16 @@ fn main() -> ExitCode {
         .init();
 
     let cli = Cli::parse();
-    if let Err(err) = run(cli) {
-        eprintln!("oku: {err}");
-        return ExitCode::FAILURE;
+    match run(cli) {
+        Ok(code) => code,
+        Err(err) => {
+            eprintln!("oku: {err}");
+            ExitCode::FAILURE
+        }
     }
-    ExitCode::SUCCESS
 }
 
-fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let cfg = Config::resolve();
     match cli.command {
         Commands::Config => {
@@ -149,7 +200,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             mechanics,
             model,
             thinking,
+            trace,
         } => {
+            let cfg = cfg.with_trace_path(trace);
             let store = Store::open(&cfg.db_path)?;
             let title = topic.clone().unwrap_or_else(|| "Yeni Öğrenme Oturumu".into());
             let id = format!("sess_{}", Uuid::new_v4().simple());
@@ -160,7 +213,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             topic,
             model,
             thinking,
+            trace,
         } => {
+            let cfg = cfg.with_trace_path(trace);
             let store = Store::open(&cfg.db_path)?;
             let title = topic.clone().unwrap_or_else(|| "Pratik Oturumu".into());
             let id = format!("sess_{}", Uuid::new_v4().simple());
@@ -171,7 +226,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             session_id,
             model,
             thinking,
+            trace,
         } => {
+            let cfg = cfg.with_trace_path(trace);
             let store = Store::open(&cfg.db_path)?;
             let session = match session_id {
                 Some(id) => store
@@ -189,6 +246,40 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let store = Store::open(&cfg.db_path)?;
             oku::ui::run_graph_surface(&store)?;
         }
+        Commands::Eval {
+            case,
+            model,
+            thinking,
+            trace_dir,
+            verbose,
+            json,
+        } => {
+            let opts = EvalOptions {
+                model,
+                thinking,
+                trace_dir,
+            };
+            let results = run_eval_suite(&cfg, case.as_deref(), &opts);
+            let all_ok = !results.is_empty() && results.iter().all(|r| r.passed);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&results)?);
+            } else {
+                print!("{}", format_eval_report_verbose(&results, verbose));
+            }
+            if !all_ok {
+                return Ok(ExitCode::FAILURE);
+            }
+        }
+        Commands::Trace {
+            action: TraceAction::Inspect { path, json },
+        } => {
+            let report = inspect_trace_file(&path)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", format_trace_report(&report));
+            }
+        }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

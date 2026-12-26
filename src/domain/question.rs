@@ -15,11 +15,17 @@ pub enum QuizType {
     Check,
 }
 
-/// Predictions are posed open before teaching; checks are revealed after teaching.
+/// Predictions are posed open before teaching; checks (and teach-phase
+/// `ask_user_question`) are revealed after reading.
 pub fn question_needs_reveal(tool: &str, quiz_type: Option<QuizType>, phase: Phase) -> bool {
-    matches!(tool, "quiz" | "explain")
-        && phase == Phase::Teach
-        && !matches!(quiz_type, Some(QuizType::Predict))
+    if phase != Phase::Teach {
+        return false;
+    }
+    match tool {
+        "quiz" | "explain" => !matches!(quiz_type, Some(QuizType::Predict)),
+        "ask_user_question" => true,
+        _ => false,
+    }
 }
 
 /// Deterministic option shuffle seeded by `tool_call_id` (FNV-1a -> mulberry32).
@@ -173,9 +179,40 @@ pub enum MissClass {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProbeStrand {
+    pub strand: String,
+    pub assessment: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProbeAssessment {
+    #[serde(default)]
+    pub strands: Vec<ProbeStrand>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+}
+
+impl ProbeAssessment {
+    pub fn to_summary_text(&self) -> String {
+        let mut parts = Vec::new();
+        for s in &self.strands {
+            parts.push(format!("- {}: {}", s.strand.trim(), s.assessment.trim()));
+        }
+        if let Some(ref summary) = self.summary
+            && !summary.trim().is_empty()
+        {
+            parts.push(summary.trim().to_owned());
+        }
+        parts.join("\n")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConcludePayload {
     pub outcome: PracticeOutcome,
     pub verdict: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rung: Option<String>,
     pub miss_class: Option<MissClass>,
     pub retest: bool,
 }
